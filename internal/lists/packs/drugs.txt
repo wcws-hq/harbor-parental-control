@@ -1,0 +1,83 @@
+# Drug names, vaping and buying or using phrases.
+# Words with an everyday meaning (weed, bong, joint, high, molly, acid) only
+# appear inside phrases.
+
+# illegal and prescription drugs
+cocaine
+heroin
+methamphetamine
+meth
+fentanyl
+mdma
+lsd
+ketamine
+shrooms
+magic mushrooms
+psilocybin mushrooms
+xanax
+percocet
+oxycodone
+oxycontin
+adderall without prescription
+codeine syrup
+purple drank
+sizzurp
+molly pills
+acid tabs
+dab pen
+dab rig
+wax pen
+
+# cannabis
+buy weed
+buy marijuana
+buy cannabis
+smoke weed
+smoking weed
+weed delivery
+weed dispensary
+weed near me
+weed strains
+grow weed
+how to grow marijuana
+marijuana seeds
+roll a joint
+glass bong
+water bong
+how to make a bong
+thc cartridge
+thc cart
+weed edibles
+pot brownies
+how to get high
+get high on
+
+# buying
+buy drugs
+buy molly
+buy adderall
+buy pills online
+buy oxy
+darknet drugs
+drug dealer near me
+how to find a drug dealer
+
+# vaping and nicotine
+vape
+juul
+puff bar
+elf bar
+nicotine pouches
+zyn pouches
+snus
+e cig
+ecig
+e cigarette
+buy cigarettes
+
+# alcohol
+how to get drunk
+how to get alcohol
+how to buy alcohol underage
+alcohol without id
+fake id

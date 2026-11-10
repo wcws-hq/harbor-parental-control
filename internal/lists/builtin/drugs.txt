@@ -1,0 +1,27 @@
+# Drugs: cannabis shops and forums, drug discussion sites, vaping brands.
+# One registrable domain per line. Subdomains match automatically.
+420magazine.com
+bluelight.org
+directvapor.com
+dutchie.com
+eaze.com
+elfbar.com
+erowid.org
+geekvape.com
+grasscity.com
+growdiaries.com
+hightimes.com
+icmag.com
+iheartjane.com
+juul.com
+leafly.com
+marijuana.com
+psychonautwiki.org
+rollitup.org
+seedsman.com
+shroomery.org
+smoktech.com
+vaporesso.com
+vuse.com
+weedmaps.com
+drugs-forum.com

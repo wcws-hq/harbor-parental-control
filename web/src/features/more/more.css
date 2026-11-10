@@ -1,0 +1,113 @@
+/* More: computers, parents, notifications, report email, settings, appearance, password. */
+
+.more-skeleton { display: grid; gap: 16px; padding-top: 8px; }
+.more-after { margin-top: 8px; }
+.more-readonly { font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+
+/* Setting blocks (title, description, control) */
+.more-setting { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.more-setting-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.more-setting-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.more-setting-title { font-size: 15px; font-weight: 500; line-height: 22px; }
+.more-setting-desc { font: var(--t-caption); color: var(--text-2); max-width: 56ch; text-wrap: pretty; }
+.more-setting-body { display: grid; gap: 8px; justify-items: start; }
+.more-setting-body > .select, .more-setting-body > .chiplist, .more-setting-body > .more-pair { justify-self: stretch; }
+.more-setting-head > .switch { margin-top: 2px; }
+.more-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Key value rows */
+.more-kvs { display: grid; border-top: 1px solid var(--line); }
+.more-kv { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.more-kv-label { color: var(--text-2); font-size: 14.5px; flex: none; }
+.more-kv-value { font-size: 14.5px; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+/* Forms */
+.more-form { display: grid; gap: 20px; }
+.more-form-actions { display: flex; }
+
+/* People */
+.more-name { display: inline-flex; align-items: center; gap: 8px; }
+.more-tag { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: 500 12px/18px var(--font-sans); }
+.more-line { display: block; }
+.more-status[data-warn] { color: var(--warn); }
+.more-actions-inline { display: inline-flex; align-items: center; gap: 0; }
+.more-empty-line { display: flex; align-items: center; gap: 10px; padding: 16px 0; color: var(--text-3); font: var(--t-caption); }
+.more-audit-more { display: flex; justify-content: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.sheet-copy > p + p { margin-top: 10px; }
+
+/* Computers */
+.more-device { cursor: pointer; }
+.more-device .row-icon { align-self: flex-start; padding-top: 2px; }
+.more-device-status { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.more-online { display: inline-flex; align-items: center; gap: 6px; }
+.more-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); flex: none; }
+.more-dot[data-on="true"] { background: var(--accent); }
+.more-health { color: var(--text-3); }
+.more-health-warn { color: var(--warn); }
+.more-issues { display: grid; gap: 4px; padding-left: 16px; list-style: disc; }
+.more-protection { display: grid; gap: 4px; }
+.more-check[data-ok="false"] .more-kv-value { color: var(--warn); }
+.more-accounts { display: grid; gap: 16px; }
+.more-account-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.more-account-head .field-label { overflow-wrap: anywhere; }
+.more-account .more-tag[data-kind="standard"] { background: var(--fill); color: var(--text-2); }
+.more-account-origin { margin-left: auto; flex: none; }
+.more-actions { justify-content: space-between; }
+
+/* Add computer */
+.more-add { display: grid; gap: 20px; }
+.more-code-block { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.more-code-label { font: 500 12.5px/18px var(--font-sans); color: var(--text-3); }
+.more-pair-code { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: 0.08em; overflow-wrap: anywhere; transition: opacity var(--dur) var(--ease); }
+.more-code-block[data-expired="true"] .more-pair-code { opacity: 0.35; }
+.more-code-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.more-expired { font-weight: 500; color: var(--warn); }
+
+.more-steps { display: grid; gap: 20px; counter-reset: step; list-style: none; padding: 0; }
+.more-steps > li { position: relative; display: grid; gap: 8px; padding-left: 32px; counter-increment: step; font-size: 14.5px; line-height: 21px; }
+.more-steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--fill-press); color: var(--text-2); font: 500 12px/1 var(--font-mono); }
+.more-steps > li > .caption { color: var(--text-3); }
+.more-steps-tight { gap: 4px; margin-top: 8px; }
+.more-steps-tight > li { padding-left: 28px; font-size: 13.5px; line-height: 20px; }
+.more-steps-tight > li::before { top: -1px; width: 20px; height: 20px; }
+
+.more-downloads { display: grid; gap: 8px; list-style: none; padding: 0; }
+.more-download { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.more-download-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-ink); font-weight: 500; transition: transform var(--dur-fast) var(--ease); }
+.more-download-link:active { transform: scale(0.98); }
+
+/* One-click install */
+.more-install { display: grid; gap: 16px; }
+.more-install-btn { min-height: 52px; padding: 0 12px; font-size: 16px; line-height: 1.25; text-align: center; white-space: normal; }
+.more-install-btn .btn-label { overflow: visible; text-overflow: clip; }
+a.more-install-btn:active { transform: scale(0.98); }
+.more-send { display: grid; gap: 8px; }
+.more-send-url { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 12px; border-radius: var(--r); background: var(--fill); }
+.more-send-link { min-width: 0; flex: 1; font-size: 12.5px; line-height: 18px; color: var(--text-2); overflow-wrap: anywhere; }
+.more-public { max-width: 440px; }
+
+.more-manual { border-top: 1px solid var(--line); }
+.more-manual > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; list-style: none; font-size: 14.5px; font-weight: 500; color: var(--text-2); }
+.more-manual > summary::-webkit-details-marker { display: none; }
+.more-manual > summary svg { flex: none; transition: transform var(--dur-fast) var(--ease); }
+.more-manual[open] > summary svg { transform: rotate(90deg); }
+.more-manual-body { display: grid; gap: 20px; padding: 4px 0 8px; }
+
+.more-code-wrap { display: grid; gap: 8px; justify-items: start; }
+.more-code { width: 100%; margin: 0; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--fill); font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.more-note { font: var(--t-caption); color: var(--text-2); text-wrap: pretty; }
+
+/* Appearance */
+.more-appearance { display: grid; gap: 16px; }
+.more-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.more-swatch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 64px; border-radius: var(--r); overflow: hidden; box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--dur-fast) var(--ease); }
+.more-swatch[data-selected="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.more-swatch-half { display: grid; align-content: start; gap: 6px; padding: 10px; background: var(--bg); color-scheme: light; }
+.more-swatch-half[data-scheme="dark"] { color-scheme: dark; }
+.more-swatch-bar { width: 16px; height: 5px; border-radius: 3px; background: var(--accent); }
+.more-swatch-line { height: 4px; width: 80%; border-radius: 2px; background: var(--line-strong); }
+.more-swatch-short { width: 50%; }
+
+@media (min-width: 900px) {
+  .more-pair-code { font-size: 36px; }
+}

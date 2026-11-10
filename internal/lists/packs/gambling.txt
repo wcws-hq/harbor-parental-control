@@ -1,0 +1,83 @@
+# Casinos, betting and gambling sites and phrases.
+# Bare words with other meanings (casino, poker, bet, roulette) are not listed.
+
+# casinos
+online casino
+online casinos
+casino games
+casino bonus
+casino online
+casino app
+casino apps
+free spins
+play slots
+online slots
+free slots
+slots online
+real money slots
+slot machine games
+play blackjack
+online blackjack
+blackjack online
+play roulette
+roulette online
+online roulette
+play baccarat
+online baccarat
+play craps
+craps online
+sweepstakes casino
+bovada
+roobet
+rollbit
+bcgame
+888 casino
+stake casino
+
+# poker
+online poker
+poker online
+real money poker
+poker for money
+poker sites
+poker bonus
+
+# sports betting
+sports betting
+sports bet
+sportsbook
+bet on sports
+betting sites
+betting site
+betting apps
+betting odds
+betting tips
+online betting
+online bet
+bet365
+draftkings
+fanduel
+betway
+betfair
+william hill
+paddy power
+parlay
+
+# gambling in general
+gamble online
+gambling sites
+gambling site
+gambling games
+gambling apps
+gambling online
+how to gamble
+how to win at gambling
+csgo gambling
+cs2 gambling
+skin gambling
+skins gambling
+case opening sites
+crash gambling
+online lottery
+buy lottery tickets online
+online bingo

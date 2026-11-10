@@ -1,0 +1,34 @@
+/* Live view */
+.sheet-body:has(> .live-root) { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; gap: 0; }
+.live-root { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+.live-info { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 0 20px 8px; }
+.live-info > .caption:first-child { flex: 1; min-width: 0; }
+.live-age { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--text-2); }
+.live-pulse { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.live-pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); animation: pulse-ring 1.8s var(--ease) infinite; }
+
+.live-stage { position: relative; flex: 1 1 auto; width: 100%; min-height: 220px; overflow: hidden; background: var(--fill); }
+.live-bg { position: absolute; inset: 0; }
+
+.live-frame { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; cursor: zoom-in; }
+.live-frame[aria-pressed="true"] { cursor: zoom-out; }
+.live-frame:focus-visible { outline-offset: -3px; }
+.live-img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; transition: opacity var(--dur) var(--ease); }
+.live-stage[data-dim] .live-img { opacity: 0.5; }
+.live-hint { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 82%, transparent); color: var(--text-2); }
+.live-pill { position: absolute; left: 12px; bottom: 12px; padding: 5px 10px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 12.5px; font-weight: 500; line-height: 16px; }
+.live-stage .live-close { position: absolute; top: calc(var(--safe-top) + 8px); right: 8px; border-radius: 50%; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+
+.live-message { display: grid; place-items: center; padding: 24px; }
+.live-message-body { position: relative; display: grid; justify-items: center; gap: 4px; max-width: 32ch; text-align: center; }
+.live-message-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 12px; background: var(--surface); color: var(--text-2); }
+.live-message-title { font: 600 16px/24px var(--font-sans); }
+
+.live-help { padding: 4px 20px 20px; overflow-y: auto; }
+.live-steps { display: grid; gap: 4px; padding-left: 18px; list-style: decimal; }
+
+.live-root[data-immersive] .live-info { display: none; }
+.live-root[data-immersive] .live-stage { flex: 1; }
+.sheet:has(.live-root[data-immersive]) .sheet-head { display: none; }
+.sheet-root:has(.live-root[data-immersive]) .sheet { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }

@@ -1,0 +1,147 @@
+/* Ed25519 signature check (RFC 8032, section 5.1.7) for macOS, which has no */
+/* tool that verifies Ed25519. The caller sets av (public key), rv (first half */
+/* of the signature), sv (second half) and kv (SHA-512 of R, A and the message), */
+/* all as integers, then this prints 1 when the signature is valid and 0 if not. */
+scale = 0
+p = 2 ^ 255 - 19
+l = 2 ^ 252 + 27742317777372353535851937790883648493
+define m(a) {
+    auto r
+    r = a % p
+    if (r < 0) r = r + p
+    return (r)
+}
+define e(b, n) {
+    auto r
+    r = 1
+    b = m(b)
+    while (n > 0) {
+        if (n % 2 == 1) r = r * b % p
+        b = b * b % p
+        n = n / 2
+    }
+    return (r)
+}
+d = m(-121665 * e(121666, p - 2))
+d2 = m(2 * d)
+/* Points are (x, y, z, t). add() combines (px..) and (qx..) into (rx..). */
+define add(z) {
+    auto a, b, c, d, e, f, g, h
+    a = m((py - px) * (qy - qx))
+    b = m((py + px) * (qy + qx))
+    c = m(m(pt * d2) * qt)
+    d = m(2 * pz * qz)
+    e = b - a
+    f = d - c
+    g = d + c
+    h = b + a
+    rx = m(e * f)
+    ry = m(g * h)
+    rt = m(e * h)
+    rz = m(f * g)
+    return (0)
+}
+/* mul(k) multiplies the point (mx..) by k into (sx..). It consumes mx..mt. */
+define mul(k) {
+    auto z
+    sx = 0
+    sy = 1
+    sz = 1
+    st = 0
+    while (k > 0) {
+        if (k % 2 == 1) {
+            px = sx
+            py = sy
+            pz = sz
+            pt = st
+            qx = mx
+            qy = my
+            qz = mz
+            qt = mt
+            z = add(0)
+            sx = rx
+            sy = ry
+            sz = rz
+            st = rt
+        }
+        px = mx
+        py = my
+        pz = mz
+        pt = mt
+        qx = mx
+        qy = my
+        qz = mz
+        qt = mt
+        z = add(0)
+        mx = rx
+        my = ry
+        mz = rz
+        mt = rt
+        k = k / 2
+    }
+    return (0)
+}
+/* dec(v) decodes a 32-byte point into (dx, dy), leaving dok = 1 on success. */
+define dec(v) {
+    auto s, y, u, w, x, x2
+    dok = 0
+    s = v / 2 ^ 255
+    y = v % 2 ^ 255
+    if (y >= p) return (0)
+    u = m(y * y - 1)
+    w = m(d * y * y + 1)
+    x2 = m(u * e(w, p - 2))
+    x = e(x2, (p + 3) / 8)
+    if (m(x * x - x2) != 0) x = m(x * e(2, (p - 1) / 4))
+    if (m(x * x - x2) != 0) return (0)
+    if (x == 0) {
+        if (s == 1) return (0)
+    }
+    if (x % 2 != s) x = p - x
+    dx = x
+    dy = y
+    dok = 1
+    return (0)
+}
+ok = 0
+z = dec(av)
+if (dok == 1) {
+    ax = dx
+    ay = dy
+    z = dec(rv)
+    if (dok == 1) {
+        rrx = dx
+        rry = dy
+        if (sv < l) {
+            /* left side: S times the base point */
+            z = dec(m(4 * e(5, p - 2)))
+            mx = dx
+            my = dy
+            mz = 1
+            mt = m(dx * dy)
+            z = mul(sv)
+            lx = sx
+            ly = sy
+            lz = sz
+            /* right side: R plus k times A */
+            mx = ax
+            my = ay
+            mz = 1
+            mt = m(ax * ay)
+            z = mul(kv % l)
+            px = rrx
+            py = rry
+            pz = 1
+            pt = m(rrx * rry)
+            qx = sx
+            qy = sy
+            qz = sz
+            qt = st
+            z = add(0)
+            if (m(lx * rz - rx * lz) == 0) {
+                if (m(ly * rz - ry * lz) == 0) ok = 1
+            }
+        }
+    }
+}
+ok

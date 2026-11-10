@@ -1,0 +1,35 @@
+.req {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: inset 0 1px 0 var(--highlight), 0 0 0 1px var(--accent-line);
+  animation: fade-up var(--dur-slow) var(--ease) both;
+}
+.req-focus { box-shadow: inset 0 1px 0 var(--highlight), 0 0 0 2px var(--accent); }
+.req-top { display: flex; align-items: center; gap: 12px; }
+.req-who { min-width: 0; }
+.req-host { font-weight: 550; font-size: 16px; }
+.req-detail { display: grid; gap: 4px; }
+.req-page { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-2); }
+.req-page svg { flex: none; color: var(--text-3); }
+.req-note { font-size: 14.5px; color: var(--text); text-wrap: pretty; }
+.req-allow { display: grid; gap: 6px; }
+.req-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.req-grid .btn { padding: 0 6px; }
+
+.hist { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--line); animation: fade-in var(--dur) var(--ease) both; }
+.hist-main { min-width: 0; display: grid; gap: 1px; }
+.hist-host { font-size: 14.5px; font-weight: 500; }
+.outcome { flex: none; font: 500 12.5px/1 var(--font-sans); padding: 5px 9px; border-radius: 999px; background: var(--fill); color: var(--text-2); }
+.outcome-allowed { background: var(--accent-soft); color: var(--accent-ink); }
+.outcome-denied { background: var(--danger-soft); color: var(--danger); }
+
+.req-list { display: grid; gap: 12px; margin-top: 12px; }
+.req-history { border-top: 1px solid var(--line); margin-top: 8px; }
+@media (min-width: 900px) {
+  .req-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+.req-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-left: auto; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }

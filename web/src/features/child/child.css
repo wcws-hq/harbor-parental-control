@@ -1,0 +1,74 @@
+.newchild { display: grid; gap: 20px; }
+.swatches { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
+.swatch-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: start; }
+.swatch { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; transition: transform var(--dur-fast) var(--ease); }
+.swatch:active { transform: scale(0.94); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.swatch-check { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--text); color: var(--bg); }
+
+.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.action {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 var(--highlight);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.action:hover:not(:disabled) { background: var(--fill); color: var(--text); }
+.action:active:not(:disabled) { transform: scale(0.97); background: var(--fill-press); }
+.action:disabled { opacity: 0.45; cursor: not-allowed; }
+.quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.custom-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+
+.now { display: grid; gap: 10px; }
+.now-row { display: flex; align-items: center; gap: 12px; color: var(--text-2); min-width: 0; }
+.now-ico { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.now-text { display: grid; min-width: 0; line-height: 20px; }
+.now-main { color: var(--text); font-size: 14.5px; font-weight: 450; }
+.now-empty { padding: 2px 0; }
+.timebar { display: grid; gap: 8px; }
+.timebar-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.timebar-used { font-size: 14px; font-weight: 500; }
+.timebar-of { color: var(--text-3); font-weight: 400; }
+.timebar-left { text-align: right; margin-top: -2px; }
+
+.timerow { display: flex; align-items: center; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.timerow-text { display: grid; gap: 1px; min-width: 0; }
+.timerow-used { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; }
+.timerow-left { font-weight: 500; color: var(--accent-ink); }
+.timerow-warn { color: var(--warn); }
+.timerow-danger { color: var(--danger); }
+.ring { position: relative; display: grid; place-items: center; flex: none; width: 56px; height: 56px; }
+.ring-track { stroke: light-dark(rgba(24, 24, 27, 0.1), rgba(255, 255, 255, 0.1)); }
+.ring-arc { stroke: var(--accent); transition: stroke-dashoffset 800ms var(--ease); }
+.ring-warn .ring-arc { stroke: var(--warn); }
+.ring-danger .ring-arc { stroke: var(--danger); }
+.ring-label { position: absolute; font-size: 12px; font-weight: 500; letter-spacing: -0.03em; }
+
+.child-col { width: 100%; max-width: 1040px; margin-inline: auto; }
+.child-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px 0 24px; }
+.child-hero { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.child-hero-text { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.child-actions { min-width: 0; }
+.child-tab { padding-top: 24px; }
+.now-summary { display: grid; gap: 16px; }
+.group-empty { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.dot-on { background: var(--accent); }
+.session-state { font-size: 13px; font-weight: 500; color: var(--text-3); }
+.session-active { color: var(--accent-ink); }
+@media (min-width: 900px) {
+  .child-top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .child-actions .actions { grid-template-columns: repeat(4, 112px); }
+  .now-tab { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; align-items: start; }
+  .now-summary { grid-column: 1 / -1; }
+}

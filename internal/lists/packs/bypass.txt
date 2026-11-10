@@ -1,0 +1,95 @@
+# Attempts to defeat parental controls, filters and monitoring.
+# Blocked by default: these searches are the way around every other protection.
+
+# parental controls and filters
+bypass parental
+bypass screen time
+bypass family link
+bypass qustodio
+bypass net nanny
+bypass bark
+bypass content filter
+bypass web filter
+bypass school filter
+bypass school wifi
+bypass the filter
+bypass firewall
+bypass restrictions
+bypass website blocker
+bypass blocksi
+bypass securly
+bypass gaggle
+bypass goguardian
+bypass harbor
+get around parental controls
+get around the filter
+get past parental controls
+remove parental controls
+disable parental controls
+turn off parental controls
+uninstall parental controls
+delete parental controls
+break parental controls
+hack parental controls
+disable harbor
+uninstall harbor
+remove harbor
+delete harbor
+
+# vpns and proxies
+free vpn
+vpn for school
+vpn for chromebook
+free proxy
+web proxy
+proxy site
+proxy sites
+proxy website
+unblocked proxy
+ultrasurf
+psiphon
+hola vpn
+hotspot shield
+tunnelbear
+betternet
+hide my ip
+hide ip address
+
+# unblocking
+unblock websites
+unblock sites
+unblock blocked websites
+unblock youtube at school
+unblocked websites
+unblocked games
+how to access blocked websites
+access blocked sites
+open blocked websites
+view blocked websites
+get around blocked websites
+tor browser
+download tor
+how to access the dark web
+
+# hiding activity
+hide browsing history
+hide my browsing history
+hide search history
+hide my search history
+hide my history
+how to clear history so parents dont see
+
+# security software and admin rights
+disable antivirus
+turn off antivirus
+uninstall antivirus
+disable windows defender
+turn off windows defender
+disable security software
+how to get admin access
+how to get admin rights
+how to get administrator rights
+make myself admin
+bypass admin password
+bypass windows password
+bypass lock screen

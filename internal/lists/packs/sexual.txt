@@ -1,0 +1,146 @@
+# Explicit sexual terms and searches that look for pornography.
+# One word or short phrase per line, lowercase. Single words also match their
+# plain forms (s, es, ed, ing) and common disguises such as "p0rn" or "p.o.r.n".
+# Left out on purpose: bare anatomy and health-education words, and words with
+# an everyday meaning (naked, tits, dick, cock, strip, horny).
+
+# general
+porn
+porno
+pron
+pornography
+pornographic
+pornstar
+xxx videos
+xxx movies
+xxx pics
+xxx sites
+nsfw
+hentai
+rule34
+erotica
+erotic videos
+erotic stories
+erotic massage
+adult videos
+adult movies
+x rated movies
+
+# sites and services
+pornhub
+xvideos
+xnxx
+xhamster
+redtube
+youporn
+brazzers
+spankbang
+chaturbate
+stripchat
+livejasmin
+bongacams
+onlyfans
+fansly
+camgirl
+cam girls
+sex cam
+sex cams
+webcam sex
+live sex
+
+# media and products
+sex videos
+sex video
+sex movies
+sex pics
+sex photos
+sex stories
+sex chat
+sex tape
+sex tapes
+sex scenes
+sex toy
+sex toys
+sex doll
+sex dolls
+sex games
+sex positions
+have sex with
+dildo
+butt plug
+fleshlight
+
+# acts
+blowjob
+blow job
+handjob
+hand job
+rimjob
+titjob
+gangbang
+threesome
+orgy
+bukkake
+creampie
+cumshot
+cum shot
+jerk off
+jerking off
+jack off
+wank
+deepthroat
+anal sex
+squirting
+bdsm
+
+# bodies and nudity
+nudes
+nude pics
+nude photos
+nude selfies
+naked pics
+naked selfies
+nude girls
+nude women
+nude men
+nude boys
+nude teens
+naked girls
+naked women
+naked men
+naked boys
+naked teens
+topless girls
+sexy girls
+sexy teens
+upskirt
+boobs
+boob pics
+titties
+titty
+big tits
+pussy pics
+pussy licking
+tight pussy
+wet pussy
+vagina pics
+penis pics
+dick pics
+dick pic
+big dick
+suck dick
+big cock
+suck cock
+milf
+shemale
+
+# escorts
+escort girls
+call girls
+strip club
+striptease
+
+# abuse of minors: always blocked
+lolicon
+shotacon
+jailbait

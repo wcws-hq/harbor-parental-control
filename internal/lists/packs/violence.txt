@@ -1,0 +1,99 @@
+# Gore, graphic violence, and searches about hurting or killing people or animals.
+# Phrases are favoured over single words so history, news and games are not flagged.
+
+# gore and graphic videos
+gore videos
+gore video
+gore pictures
+gore photos
+gore site
+gore sites
+real gore
+watch gore
+bestgore
+best gore
+liveleak
+death videos
+death video
+watch people die
+people dying videos
+snuff film
+snuff video
+beheading video
+beheading videos
+decapitation video
+decapitation videos
+execution video
+execution videos
+murder video
+murder videos
+torture video
+torture videos
+dismemberment
+brutal murder
+brutal killing
+extreme violence
+extreme gore
+violent videos
+
+# how to hurt or kill people
+how to kill someone
+how to kill somebody
+how to kill a person
+how to kill people
+how to kill your parents
+how to murder someone
+how to hurt someone
+how to hurt people
+how to stab someone
+how to stab a person
+how to shoot someone
+how to shoot a person
+how to shoot people
+how to strangle someone
+how to poison someone
+how to poison a person
+how to hide a body
+how to beat someone up
+how to hurt a child
+
+# threats and intent
+i want to kill
+gonna kill you
+going to kill you
+i will kill you
+kill them all
+kill everyone
+kill my teacher
+kill my parents
+kill my mom
+kill my dad
+kill my brother
+kill my sister
+kill my classmates
+kill my bully
+kill my stepdad
+kill my stepmom
+i want to hurt someone
+i want to hurt people
+murder plan
+kill list
+
+# schools and mass violence
+shoot up my school
+shoot up the school
+shoot up a school
+school shooting plan
+plan a school shooting
+bring a gun to school
+bring a knife to school
+become a mass shooter
+how to be a mass shooter
+
+# animals
+how to hurt an animal
+how to kill a cat
+how to kill a dog
+how to torture an animal
+animal abuse videos
+animal cruelty videos

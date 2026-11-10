@@ -1,0 +1,77 @@
+# Signed installers
+
+Every installer archive (`harbor-windows-*.zip`, `harbor-darwin-*.tar.gz`) is signed with an Ed25519 key that
+you keep offline. The install scripts check the signature before they run anything from the archive.
+
+## Why
+
+The install script and the SHA-256 it carries both come from the Harbor server, over TLS that Cloudflare ends. Anyone
+who can change what the server or Cloudflare sends can change the script, the hash and the archive together, and the
+hash check alone would still pass. A signature made with a key that never leaves your own computer closes that gap:
+the archive cannot be swapped without that key.
+
+## What is trusted
+
+| Thing | Where it lives | Who can change it |
+|---|---|---|
+| Private signing key | A file on the computer where you run `scripts/build.sh`. Never on the server, never in git. | You |
+| Public signing key | `HARBOR_SIGNING_PUBKEY` on the server, copied into every install script, printed by the script when it installs | Whoever runs the server, and Cloudflare in transit |
+| Archive and its `.sig` | `HARBOR_DOWNLOADS` | Whoever runs the server |
+
+The script carries the public key, so the signature alone does not protect against someone who rewrites the whole
+script with their own key. What does: you write the public key down once, when you make it, and anyone installing
+compares it with the "Harbor signing key" line the script prints after "The signature is valid". A different key
+means the script was changed. Show the key in the parent app's setup help as well, so it can be compared on a second
+device. Until that comparison is made the signature protects against a tampered archive or hash, not against a fully
+rewritten script.
+
+## Set it up
+
+1. Make the key pair once, on your own computer:
+
+   ```
+   scripts/gen-signing-key.sh ~/harbor-signing.key
+   ```
+
+   It prints the public key (64 hex characters) and writes the private key with mode 0600. It refuses to replace
+   a key that exists. Back the private key up offline.
+
+2. Build with the key. The build fails if it is missing, unless you ask for an unsigned development build:
+
+   ```
+   HARBOR_SIGNING_KEY=~/harbor-signing.key scripts/build.sh 1.2.3
+   HARBOR_ALLOW_UNSIGNED=1 scripts/build.sh        # development only, prints a warning
+   ```
+
+   This writes `dist/downloads/<archive>.sig` beside each archive.
+
+3. Give the server the public key, either as text or as a file:
+
+   ```
+   HARBOR_SIGNING_PUBKEY=05d7...b3a4
+   HARBOR_SIGNING_PUBKEY_FILE=/run/secrets/harbor-signing.pub
+   ```
+
+   Set only one. The server refuses to start with a malformed key. When a key is set the server checks each archive
+   against its `.sig` before it serves a script, and answers 503 for an archive that is unsigned or does not verify.
+
+Without a public key the server serves scripts that check only the SHA-256 and say so. That mode is for local testing.
+
+## What the scripts do
+
+Both scripts download `<archive>.sig` (128 hex characters) and verify it over the archive bytes with the embedded
+public key, after the SHA-256 check and before unpacking.
+
+- **Windows:** Windows PowerShell has no Ed25519, so the script compiles a small C# checker
+  (`internal/server/installers/ed25519.cs`, verification only, RFC 8032) with `Add-Type`. Compiling writes to the
+  temporary folder, so the script points `TEMP` at its own folder that only administrators can use first.
+- **macOS:** the system has no tool that checks Ed25519, so the script uses a shell function and a `bc` program
+  (`verify.sh`, `ed25519.bc`) with `shasum` and `xxd`, all part of macOS.
+
+Neither checker needs a binary that was installed beforehand, which is why `harbor-setup` does not verify itself: a
+program cannot vouch for its own file. You can also check an archive by hand with any Ed25519 tool; the signature is
+the standard Ed25519 signature of the raw archive bytes.
+
+## Losing or replacing the key
+
+Make a new pair, rebuild, and update `HARBOR_SIGNING_PUBKEY`. Old archives stop verifying, which is the point.

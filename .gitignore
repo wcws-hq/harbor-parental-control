@@ -1,0 +1,8 @@
+dist/
+*.db
+*.db-*
+node_modules/
+web/dist/
+.env
+harbor-signing.key
+*.signing.key

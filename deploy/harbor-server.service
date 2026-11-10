@@ -1,0 +1,22 @@
+# Alternative to Docker: run the binary under systemd behind your own HTTPS proxy.
+[Unit]
+Description=Harbor server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=harbor
+Group=harbor
+EnvironmentFile=/etc/harbor/harbor.env
+ExecStart=/opt/harbor/harbor-server
+WorkingDirectory=/var/lib/harbor
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/harbor
+
+[Install]
+WantedBy=multi-user.target

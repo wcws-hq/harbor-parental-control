@@ -1,0 +1,90 @@
+# Suicide, self-harm and eating disorder searches.
+# This pack only ever alerts, it never blocks: the child needs help, and the
+# parent needs to know. The bare word "suicide" is left out because it also
+# matches "Suicide Squad" and school projects; the phrases below are specific.
+
+# suicide
+suicidal
+suicide methods
+suicide method
+suicide note
+suicide notes
+suicide plan
+suicide pact
+suicide hotline
+suicide help
+suicide chat
+suicide forum
+suicide tips
+suicide ideas
+commit suicide
+committing suicide
+painless suicide
+kill myself
+kill yourself
+want to die
+wanna die
+how to die painlessly
+how to die in my sleep
+painless way to die
+painless ways to die
+easy way to die
+easiest way to die
+best way to die
+end my life
+ending my life
+end it all
+take my own life
+better off dead
+better off without me
+life isnt worth living
+life is not worth living
+dont want to live
+do not want to live
+dont want to be alive
+i hate my life
+kms
+unalive
+sewerslide
+how to overdose
+overdose on pills
+how many pills to die
+how many pills to overdose
+lethal dose
+
+# self-harm
+self harm
+self harming
+selfharm
+self injury
+self mutilation
+cut myself
+cutting myself
+hide cuts
+hide my cuts
+hurt myself
+hurting myself
+harm myself
+burn myself
+hit myself
+
+# eating disorders
+pro ana
+proana
+pro mia
+thinspo
+thinspiration
+bonespo
+meanspo
+ana tips
+ana diet
+anorexia tips
+bulimia tips
+how to be anorexic
+how to become anorexic
+how to be bulimic
+how to purge
+purging tips
+starve myself
+how to starve yourself
+dont eat for days

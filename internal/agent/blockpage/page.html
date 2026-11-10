@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>{{if eq .Kind "ask"}}Permission needed{{else if eq .Kind "keyword"}}Search blocked{{else if eq .Kind "unreachable"}}Site unreachable{{else}}Blocked{{end}}{{if .Host}} - {{.Host}}{{end}}</title>
+<style>
+{{.Style}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<main class="card" id="app" data-kind="{{.Kind}}" data-harbor="{{.Payload}}">
+<div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5l7.5 2.800v5.700c0 4.700-3.100 8.400-7.500 10.500-4.400-2.100-7.500-5.800-7.500-10.500V5.300z"/><rect x="9" y="10.500" width="6" height="4.800" rx="1.200"/><path d="M10.200 10.500V9.200a1.800 1.800 0 013.600 0v1.300"/></svg></div>
+{{if .Greeting}}<p class="greeting">Hi {{.Greeting}}</p>
+{{end}}<h1 id="title">{{if eq .Kind "ask"}}This page needs a <span class="nb">grown-up's</span> OK{{else if eq .Kind "keyword"}}This search is blocked{{else if eq .Kind "unreachable"}}We can't reach this site{{else}}This site is blocked{{end}}</h1>
+{{if .Host}}<div class="host"><span class="host-label">{{if eq .Kind "keyword"}}Search site{{else if eq .Kind "address"}}Address{{else}}Website{{end}}</span><span class="host-name">{{.Host}}</span></div>
+{{end}}{{if eq .Kind "ask"}}<section data-view="ask">
+<p class="lead">Ask your parent and they can say yes. You can add a short note to tell them why you would like to see this page.</p>
+<form id="ask-form" novalidate>
+<label for="note">Add a short note (optional)</label>
+<input id="note" name="note" type="text" maxlength="140" autocomplete="off" data-focus>
+<div class="actions"><button class="btn" type="submit" id="ask-btn">Ask permission</button></div>
+</form>
+</section>
+<section data-view="pending" hidden>
+<div class="state"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 tabindex="-1" data-focus>Asking now</h2></div>
+<p class="lead">Your parent has been told. Keep this page open and the answer will show up here.</p>
+</section>
+<section data-view="approved" hidden>
+<div class="state"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.3l2.800 2.800L16.200 9.5"/></svg><h2 tabindex="-1" data-focus>Approved</h2></div>
+<p class="lead">Taking you there now.</p>
+</section>
+<section data-view="denied" hidden>
+<h2 tabindex="-1" data-focus>Not this time</h2>
+<p class="lead">Your parent said not this time, and that is okay. You can try something else, or talk with them about it later.</p>
+<div class="actions"><button class="btn quiet" type="button" id="back-btn">Go back</button></div>
+</section>
+<section data-view="failed" hidden>
+<h2 tabindex="-1" data-focus>We could not reach your parent right now.</h2>
+<p class="lead">You can try again in a little while.</p>
+<p class="detail" id="fail-detail" hidden></p>
+<div class="actions"><button class="btn" type="button" id="retry-btn">Try again</button></div>
+</section>
+<section data-view="expired" hidden>
+<h2 tabindex="-1" data-focus>Still waiting</h2>
+<p class="lead">Your parent has not answered yet. You can try again in a little while, or ask them in person.</p>
+<div class="actions"><button class="btn" type="button" id="again-btn">Try again</button></div>
+</section>
+{{else if eq .Kind "unreachable"}}<p class="lead">This is not a block. The site did not answer, so it may be down or the internet may be slow.</p>
+{{if .Detail}}<p class="detail">What happened: {{.Detail}}</p>
+{{end}}<div class="actions"><button class="btn" type="button" id="reload-btn">Try again</button></div>
+{{else if eq .Kind "address"}}<p class="lead">Sites opened by number instead of a name are not allowed.</p>
+<p class="muted">If you think this is a mistake, please talk to a parent.</p>
+{{else if eq .Kind "keyword"}}<p class="lead">Some of the words in your search are not allowed here.</p>
+<p class="muted">If you think this is a mistake, please talk to a parent.</p>
+{{else}}<p class="lead">{{if .Detail}}It is in the group: {{.Detail}}.{{else}}This site is not available on this computer.{{end}}</p>
+<p class="muted">If you think this is a mistake, please talk to a parent.</p>
+{{end}}</main>
+<p class="foot">Protected by Harbor</p>
+</div>
+{{if or (eq .Kind "ask") (eq .Kind "unreachable")}}<div class="sr" id="live" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('app');
+  var data = {};
+  try { data = JSON.parse(root.getAttribute('data-harbor')) || {}; } catch (e) { data = {}; }
+
+  function byId(id) { return document.getElementById(id); }
+  function on(id, fn) { var el = byId(id); if (el) { el.addEventListener('click', fn); } }
+
+  if (data.variant === 'unreachable') {
+    on('reload-btn', function () { location.reload(); });
+    return;
+  }
+  if (data.variant !== 'ask') { return; }
+
+  var POLL_MS = 2000, GIVE_UP_MS = 10 * 60 * 1000, MAX_FAILS = 5, APPROVED_MS = 800;
+  var KEY = 'harbor.ask:' + (data.host || location.host);
+  var live = byId('live');
+  var form = byId('ask-form');
+  var note = byId('note');
+  var askBtn = byId('ask-btn');
+  var views = {};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (el) {
+    views[el.getAttribute('data-view')] = el;
+  });
+  var timer = 0, fails = 0, session = null;
+
+  function show(name, moveFocus) {
+    Object.keys(views).forEach(function (k) { views[k].hidden = (k !== name); });
+    var target = views[name].querySelector('[data-focus]');
+    if (name !== 'ask') { live.textContent = target ? target.textContent : ''; }
+    if (moveFocus && target) { target.focus(); }
+  }
+
+  function destination() {
+    try {
+      var u = new URL(data.url || '', location.href);
+      if (u.protocol === 'http:' || u.protocol === 'https:') { return u.href; }
+    } catch (e) { /* fall through to the current address */ }
+    return location.href;
+  }
+
+  function load() {
+    try {
+      var v = JSON.parse(sessionStorage.getItem(KEY));
+      if (v && typeof v.id === 'string' && v.id && typeof v.t === 'number') { return v; }
+    } catch (e) { /* no saved request */ }
+    return null;
+  }
+  function save(v) { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  function forget() { try { sessionStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } }
+
+  function finish(name) {
+    clearTimeout(timer);
+    session = null;
+    forget();
+    show(name, true);
+  }
+
+  function fail(message) {
+    var detail = byId('fail-detail');
+    detail.textContent = message || '';
+    detail.hidden = !message;
+    finish('failed');
+  }
+
+  function schedule(ms) { timer = setTimeout(poll, ms); }
+
+  function poll() {
+    if (!session) { return; }
+    if (Date.now() - session.t > GIVE_UP_MS) { finish('expired'); return; }
+    var id = session.id;
+    fetch('/__harbor/status?id=' + encodeURIComponent(id), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) { throw new Error('status ' + r.status); }
+        return r.json();
+      })
+      .then(function (j) {
+        if (!session || session.id !== id) { return; }
+        var s = j && j.status;
+        if (s !== 'pending' && s !== 'allow' && s !== 'deny') { throw new Error('bad status'); }
+        fails = 0;
+        if (s === 'allow') {
+          finish('approved');
+          setTimeout(function () { location.replace(destination()); }, APPROVED_MS);
+        } else if (s === 'deny') {
+          finish('denied');
+        } else {
+          schedule(POLL_MS);
+        }
+      })
+      .catch(function () {
+        if (!session || session.id !== id) { return; }
+        fails += 1;
+        if (fails >= MAX_FAILS) { fail(''); } else { schedule(POLL_MS); }
+      });
+  }
+
+  function watch(s, delay) {
+    session = s;
+    fails = 0;
+    show('pending', true);
+    schedule(delay);
+  }
+
+  function reset() {
+    askBtn.disabled = false;
+    show('ask', true);
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (askBtn.disabled) { return; }
+    askBtn.disabled = true;
+    var body = JSON.stringify({ note: note.value.trim().slice(0, 140), url: data.url || location.href });
+    fetch('/__harbor/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, body: j || {} }; });
+      })
+      .then(function (res) {
+        if (!res.ok || res.body.error || typeof res.body.id !== 'string' || !res.body.id) {
+          fail(typeof res.body.error === 'string' ? res.body.error : '');
+          return;
+        }
+        var s = { id: res.body.id, t: Date.now() };
+        save(s);
+        watch(s, POLL_MS);
+      })
+      .catch(function () { fail(''); });
+  });
+
+  on('retry-btn', reset);
+  on('again-btn', reset);
+  on('back-btn', function () { history.back(); });
+
+  var saved = load();
+  if (saved) { watch(saved, 0); }
+}());
+</script>
+{{end}}</body>
+</html>

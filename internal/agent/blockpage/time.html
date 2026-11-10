@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Computer time</title>
+<style>
+{{.Style}}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.stat{margin:0;padding:12px 16px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.stat dt{color:var(--muted);font-size:.8125rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.stat dd{margin:2px 0 0;font-size:clamp(1.125rem,.9rem + 1.6vw,1.5rem);line-height:1.3;font-weight:600}
+.stat.left dd{color:var(--accent)}
+.choices{display:grid;gap:10px;margin-top:16px}
+.choices .btn{width:100%}
+@media (max-width:340px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<main class="card" id="app" data-kind="time" data-harbor="{{.Payload}}">
+<div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.200 2"/></svg></div>
+{{if .Greeting}}<p class="greeting">Hi {{.Greeting}}</p>
+{{end}}<h1 id="title">Your computer time today</h1>
+<dl class="stats">
+<div class="stat"><dt>Used today</dt><dd>{{.Used}}</dd></div>
+<div class="stat left"><dt>Time left</dt><dd>{{.Left}}</dd></div>
+</dl>
+<section data-view="ask">
+<p class="lead">Need more time? Ask your parent. They get a message right away and can say yes or no.</p>
+<label for="note">Add a short note (optional)</label>
+<input id="note" name="note" type="text" maxlength="140" autocomplete="off" data-focus>
+<div class="choices">
+<button class="btn" type="button" data-minutes="15">Ask for 15 more minutes</button>
+<button class="btn" type="button" data-minutes="30">Ask for 30 more minutes</button>
+<button class="btn" type="button" data-minutes="60">Ask for 60 more minutes</button>
+</div>
+</section>
+<section data-view="pending" hidden>
+<div class="state"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 tabindex="-1" data-focus>Asking now</h2></div>
+<p class="lead">Your parent has been told. Keep this page open and the answer will show up here.</p>
+</section>
+<section data-view="approved" hidden>
+<div class="state"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.3l2.800 2.800L16.200 9.5"/></svg><h2 tabindex="-1" data-focus>Approved</h2></div>
+<p class="lead" id="approved-text">Your parent added more time for today.</p>
+</section>
+<section data-view="denied" hidden>
+<h2 tabindex="-1" data-focus>Not this time</h2>
+<p class="lead">Your parent said not this time, and that is okay. You can talk with them about it later.</p>
+<div class="actions"><button class="btn quiet" type="button" id="back-btn">Okay</button></div>
+</section>
+<section data-view="failed" hidden>
+<h2 tabindex="-1" data-focus>We could not reach your parent right now.</h2>
+<p class="lead">You can try again in a little while.</p>
+<p class="detail" id="fail-detail" hidden></p>
+<div class="actions"><button class="btn" type="button" id="retry-btn">Try again</button></div>
+</section>
+<section data-view="expired" hidden>
+<h2 tabindex="-1" data-focus>Still waiting</h2>
+<p class="lead">Your parent has not answered yet. You can try again in a little while, or ask them in person.</p>
+<div class="actions"><button class="btn" type="button" id="again-btn">Try again</button></div>
+</section>
+</main>
+<p class="foot">Protected by Harbor</p>
+</div>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict';
+  var POLL_MS = 2000, GIVE_UP_MS = 10 * 60 * 1000, MAX_FAILS = 5;
+  var KEY = 'harbor.time';
+  var live = document.getElementById('live');
+  var note = document.getElementById('note');
+  var views = {};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (el) {
+    views[el.getAttribute('data-view')] = el;
+  });
+  var choices = Array.prototype.slice.call(document.querySelectorAll('[data-minutes]'));
+  var timer = 0, fails = 0, session = null;
+
+  function byId(id) { return document.getElementById(id); }
+  function on(id, fn) { byId(id).addEventListener('click', fn); }
+
+  function show(name, moveFocus) {
+    Object.keys(views).forEach(function (k) { views[k].hidden = (k !== name); });
+    var target = views[name].querySelector('[data-focus]');
+    if (name !== 'ask') { live.textContent = target ? target.textContent : ''; }
+    if (moveFocus && target) { target.focus(); }
+  }
+
+  function load() {
+    try {
+      var v = JSON.parse(sessionStorage.getItem(KEY));
+      if (v && typeof v.id === 'string' && v.id && typeof v.t === 'number') { return v; }
+    } catch (e) { /* no saved request */ }
+    return null;
+  }
+  function save(v) { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  function forget() { try { sessionStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } }
+
+  function finish(name) {
+    clearTimeout(timer);
+    session = null;
+    forget();
+    show(name, true);
+  }
+
+  function fail(message) {
+    var detail = byId('fail-detail');
+    detail.textContent = message || '';
+    detail.hidden = !message;
+    finish('failed');
+  }
+
+  function approvedText(minutes) {
+    if (typeof minutes !== 'number' || minutes < 1) { return 'Your parent added more time for today.'; }
+    return 'Your parent added ' + minutes + (minutes === 1 ? ' more minute' : ' more minutes') + ' for today.';
+  }
+
+  function schedule(ms) { timer = setTimeout(poll, ms); }
+
+  function poll() {
+    if (!session) { return; }
+    if (Date.now() - session.t > GIVE_UP_MS) { finish('expired'); return; }
+    var id = session.id;
+    fetch('/__harbor/status?id=' + encodeURIComponent(id), { cache: 'no-store', headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) { throw new Error('status ' + r.status); }
+        return r.json();
+      })
+      .then(function (j) {
+        if (!session || session.id !== id) { return; }
+        var s = j && j.status;
+        if (s !== 'pending' && s !== 'allow' && s !== 'deny') { throw new Error('bad status'); }
+        fails = 0;
+        if (s === 'allow') {
+          byId('approved-text').textContent = approvedText(j.minutes);
+          finish('approved');
+        } else if (s === 'deny') {
+          finish('denied');
+        } else {
+          schedule(POLL_MS);
+        }
+      })
+      .catch(function () {
+        if (!session || session.id !== id) { return; }
+        fails += 1;
+        if (fails >= MAX_FAILS) { fail(''); } else { schedule(POLL_MS); }
+      });
+  }
+
+  function watch(s, delay) {
+    session = s;
+    fails = 0;
+    show('pending', true);
+    schedule(delay);
+  }
+
+  function reset() {
+    choices.forEach(function (b) { b.disabled = false; });
+    show('ask', true);
+  }
+
+  function ask(minutes) {
+    choices.forEach(function (b) { b.disabled = true; });
+    var body = JSON.stringify({ kind: 'time', minutes: minutes, note: note.value.trim().slice(0, 140) });
+    fetch('/__harbor/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, body: j || {} }; });
+      })
+      .then(function (res) {
+        if (!res.ok || res.body.error || typeof res.body.id !== 'string' || !res.body.id) {
+          fail(typeof res.body.error === 'string' ? res.body.error : '');
+          return;
+        }
+        var s = { id: res.body.id, t: Date.now() };
+        save(s);
+        watch(s, POLL_MS);
+      })
+      .catch(function () { fail(''); });
+  }
+
+  choices.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.disabled) { return; }
+      ask(parseInt(b.getAttribute('data-minutes'), 10));
+    });
+  });
+  on('retry-btn', reset);
+  on('again-btn', reset);
+  on('back-btn', reset);
+
+  var saved = load();
+  if (saved) { watch(saved, 0); }
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+/* Sign in, join and the passkey prompt. */
+
+.auth-passkey-btn { min-height: 64px; gap: 12px; font-size: 17px; border-radius: var(--r-lg); }
+.auth-alt { display: flex; justify-content: center; }
+.auth-note { font: var(--t-caption); color: var(--text-2); text-align: center; text-wrap: pretty; }
+.auth-stack { display: grid; gap: 12px; }
+.auth-welcome { display: grid; gap: 4px; }
+.auth-badge { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: 500 13px/20px var(--font-sans); }
+.auth-invalid { display: grid; gap: 12px; }
+.passkey-prompt-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+/* Sign in steps. The card stays put; each step slides in from the side it came from. */
+.auth-step { display: grid; gap: 20px; }
+.auth-step[data-motion="forward"] { animation: auth-step-in var(--dur-slow) var(--ease) both; }
+.auth-step[data-motion="back"] { animation: auth-step-back var(--dur-slow) var(--ease) both; }
+@keyframes auth-step-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes auth-step-back { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.auth-panel { display: grid; gap: 16px; }
+.auth-who { display: grid; justify-items: start; gap: 2px; }
+.auth-who-email { display: flex; align-items: center; gap: 8px; max-width: 100%; font-weight: 500; overflow-wrap: anywhere; }
+.auth-who-email svg { flex: none; color: var(--text-3); }
+.auth-who-change { margin-left: -12px; }

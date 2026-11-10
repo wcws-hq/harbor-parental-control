@@ -1,0 +1,504 @@
+# Harbor REST + SSE contract (phone app <-> server)
+
+All paths are under the server origin. JSON in, JSON out. Auth is an HttpOnly
+session cookie (SameSite=Strict): `__Host-harbor_session` when served over https (Secure, Path=/, no Domain), plain
+`harbor_session` over http. For one release an https request that carries only the old `harbor_session` cookie is still
+accepted and moved to the new name.
+Unauthenticated calls to anything except `/api/session`, `/api/setup`,
+`/api/login`, `/api/login/identify`, `/api/login/passkey/*`, `GET /api/invites/{token}`,
+`POST /api/invites/{token}/accept`, `/api/agent/*`, static files return
+`401 {"error":"unauthorized"}`.
+Errors are `{"error":"human readable message"}` with a proper status code.
+All timestamps are unix **milliseconds**. All profile/device ids are opaque strings.
+
+Wire types in `internal/proto/proto.go` are authoritative for `Profile`,
+`DeviceState`, `Session`, `Foreground`, `SiteInfo`, `Health`, `StoredEvent` and the
+`*Data` payloads of events. The TypeScript below mirrors them.
+
+```ts
+interface Grant { host: string; until: number }              // until 0 = permanent
+interface DayRule { from: string; to: string; limitMin: number; off: boolean }
+interface Profile {                                          // = proto.Profile, plus:
+  id: string; name: string;
+  color: string;                                             // one of 8 palette keys: "slate","teal","amber","rose","indigo","olive","clay","sky"
+  mode: "open" | "approved";
+  categories: string[]; askCategories: string[];
+  blocked: string[]; allowed: string[]; ask: string[];
+  blockKeywords: string[]; alertKeywords: string[];         // the parent's own words (packs are separate)
+  keywordPacks: Record<string, "off"|"alert"|"block">;       // every pack id with its effective mode, see "Word packs"
+  safeSearch: boolean;
+  schedule: DayRule[];                                       // always 7 entries on GET, index 0 = Sunday
+  locked: boolean; bonusDate: string; bonusMinutes: number;
+  grants: Grant[];                                           // only active ones
+}
+interface Health { proxyOk: boolean; dnsOk: boolean; caOk: boolean; quicBlocked: boolean; helperOk: boolean; screenOk: boolean; issues: string[] }
+interface Session { user: string; state: "active"|"locked"|"disconnected"; since: number; admin: boolean; profileId?: string }
+interface DeviceState {
+  ts: number; sessions: Session[]; activeUser: string; locked: boolean;
+  lockReason: ""|"parent"|"schedule"|"limit"; idleSec: number;
+  foreground?: { app: string; title: string };
+  site?: { host: string; url: string; title: string; ts: number };
+  usedTodaySec: Record<string, number>; screenOn: boolean; health: Health;
+}
+interface DeviceLive {
+  id: string; name: string; os: "windows"|"darwin"; hostname: string; agentVersion: string;
+  online: boolean; lastSeen: number; pairedAt: number;
+  state: DeviceState | null;                                  // last known; null if never connected
+  accounts: Account[];                                        // every OS account seen on that device
+}
+interface Account {
+  user: string; profileId: string | null; parent: boolean;
+  admin: boolean;                                             // the computer's own administrator status, as last reported
+  auto: boolean;                                              // true: set by the account rule; false: a parent decided
+}
+interface RequestRow {
+  id: string; profileId: string; profileName: string; deviceId: string; deviceName: string;
+  kind: "site"|"time";                                        // "time" = the child asks for more computer time
+  host: string; url: string; title: string; note: string;    // time requests: host, url and title are ""
+  minutes: number;                                            // time: minutes asked while pending, granted once allowed. site: 0
+  status: "pending"|"allowed"|"denied"|"expired";
+  duration: ""|"15m"|"1h"|"today"|"always";                   // site requests only
+  createdAt: number; decidedAt: number; decidedBy: string;    // decidedBy = parent name, or "" 
+}
+interface StoredEvent { seq: number; deviceId: string; deviceName: string; profileId: string; user: string; ts: number; kind: string; data: any }
+```
+
+## Session and accounts
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/session` | | `{user: {id,name,email}\|null, needsSetup: boolean, setupTokenRequired?: true, passkeys?: number, passwordLogin?: boolean}` (`setupTokenRequired` only while no parent exists and `HARBOR_SETUP_TOKEN` is set; `passkeys` and `passwordLogin` only with a signed-in user) |
+| `POST /api/setup` | `{name,email,password,setupToken?}` (only while no user exists, else 409) | `{user}` + sets cookie. With `HARBOR_SETUP_TOKEN` set the body must carry it as `setupToken`: 403 otherwise, and 5 wrong tokens from one address lock it for 10 minutes (429). |
+| `POST /api/login/identify` | `{email}` | `{methods: ("passkey"\|"password")[]}`. First step of the sign-in screen. An unknown email and an account without a passkey both answer `["password"]`; an account with a passkey answers `["passkey"]`, plus `"password"` when password sign-in is on for it. Same shape and a fixed minimum time (50 ms) either way. 400 for a malformed email; rate limited per address (20 a minute) and per email (30 per 5 minutes), 429 with `Retry-After`. |
+| `POST /api/login` | `{email,password}` | `{user}` + sets a new session cookie. A wrong password, an unknown email and an account with password sign-in off all give the same 401 after the same work (an unknown email is verified against a dummy argon2id hash). Failed attempts are limited in three layers, see "Sign-in protection". |
+| `POST /api/logout` | | `{ok:true}` |
+| `GET /api/users` | | `[{id,name,email,createdAt,passkeys,passwordLogin}]` |
+| `POST /api/users` | `{name,email,password}` | `{id,...}` (adds another parent with a password) |
+| `DELETE /api/users/{id}` | | `{ok:true}`. 400 for yourself; 409 for the last parent or when no other parent could still sign in (every other account has neither a passkey nor password sign-in). |
+| `POST /api/password` | `{current,next}` (min 10 chars) | `{ok:true}`. 409 while password sign-in is off. Ends every session of the parent and gives this browser a new cookie. |
+| `GET /api/sessions` | | `[{id, device, ip, createdAt, lastUsedAt, current}]`, the parent's own live sessions, most recently used first. `device` is a label like `Safari on iPhone`, `current` marks this browser. `id` is public; the token and its hash are never returned. |
+| `DELETE /api/sessions/{id}` | | `{ok:true}`. Own sessions only (404 otherwise). Revoking the current session clears the cookie. |
+| `POST /api/sessions/sign-out-everywhere` | | `{ok:true}`. Ends every session of the parent, this one included, and clears the cookie. |
+
+### Step-up
+
+Some actions create a way back into an account or take it over, so a stolen session must not be able to do them quietly:
+turning password sign-in on, `POST /api/invites`, `POST /api/users/{id}/reset-login`, `POST /api/users`,
+`DELETE /api/users/{id}`, `DELETE /api/passkeys/{id}` and `POST /api/sessions/sign-out-everywhere`. They need the session
+to have authenticated within the last 10 minutes. Signing in counts. When it has not, the answer is
+`403 {"error": "...", "code": "reauth_required"}` and nothing was changed; confirm and repeat the request. Sessions that
+existed before this feature report no confirmation, so their first such action asks. A parent who has neither a password
+nor a passkey has nothing to confirm with and is not asked.
+
+| Method + path | Body | Response |
+|---|---|---|
+| `POST /api/reauth` | `{password}` | `{ok:true}`. Confirms with the parent's own password. 403 for a wrong password (no `code`), 409 while password sign-in is off, 429 under the sign-in limits (a wrong password counts like a failed sign-in). |
+| `POST /api/reauth/passkey/begin` | | `{ceremony, options}`: WebAuthn assertion options for the parent's own passkeys. 409 without a passkey. |
+| `POST /api/reauth/passkey/finish` | `{ceremony, credential}` | `{ok:true}`. 403 when the assertion is not accepted, 400 for an expired or foreign ceremony. Limited like passkey sign-in. |
+
+Both ways write a `reauth` audit entry.
+
+## Passkeys, invitations and audit
+
+Passkeys use WebAuthn through `github.com/go-webauthn/webauthn`. The relying
+party ID is the host of `HARBOR_PUBLIC_URL` (the request host when it is unset)
+and the only accepted origin is that URL, so passkeys need a domain name, not
+an IP address (400 otherwise). Credentials are discoverable (resident keys),
+user verification is required, attestation is not requested, so sign-in needs
+no username. A parent has at most 20 passkeys.
+
+Both ceremonies are two calls. `begin` returns `{ceremony, options}`:
+`ceremony` is an opaque single-use id that lives 5 minutes in server memory,
+`options` is the standard `{publicKey: ...}` object for
+`navigator.credentials.create()` or `.get()` with binary fields as base64url.
+`finish` takes `{ceremony, credential}`, where `credential` is the browser's
+`PublicKeyCredential` with every `ArrayBuffer` base64url encoded (the shape
+of `PublicKeyCredential.toJSON()`).
+
+```ts
+interface Passkey { id: string; label: string; createdAt: number; lastUsedAt: number /* 0 = never */; synced: boolean }
+```
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/passkeys` | | `Passkey[]` (own, oldest first) |
+| `POST /api/passkeys/register/begin` | `{label}` (up to 40 chars, default "Passkey") | `{ceremony, options}`; the options exclude passkeys already registered |
+| `POST /api/passkeys/register/finish` | `{ceremony, credential}` | `{passkey, passkeys, passwordLogin}`. 400 when it does not verify, 409 when already registered or at the limit. |
+| `DELETE /api/passkeys/{id}` | | `{ok:true}`. Own passkeys only (404 otherwise). 409 when it is the last one and password sign-in is off. |
+| `POST /api/login/passkey/begin` | `{email?}` (the body may be empty) | `{ceremony, options}`. No session needed. Without an email the options are discoverable (no `allowCredentials`). With an email they list that parent's passkeys in `allowCredentials`; an email that is unknown or has no passkey gets one decoy credential, derived from the email so it is stable, with the same shape and after the same amount of work, and nothing can sign in with it. 400 for a malformed email. Throttled per address (30 starts per 5 minutes) and per email (30 per 5 minutes). |
+| `POST /api/login/passkey/finish` | `{ceremony, credential}` | `{user}` + sets a new session cookie. 401 when the passkey is not accepted (unknown, wrong origin, signature counter went backwards, decoy, not one of the email's passkeys). 5 failures per address lock it for 15 minutes (429). A passkey sign-in also clears the email-wide password lock of that parent. |
+| `PUT /api/account/password-login` | `{enabled, password?}` | `{ok:true, passwordLogin}`. Turning it off needs at least one passkey (409) and erases the stored password. Turning it on needs a new `password` (min 10 chars), ends every session of the parent and gives this browser a new one. |
+
+### Parent invitations
+
+An invitation is a link `PUBLIC_URL/join?token=...`. The token is 32 random
+bytes, valid for 24 hours, usable once, and stored only as a SHA-256 hash. At
+most 20 can be open at once (409). Unknown, expired and used tokens are
+indistinguishable and an address that guesses 20 wrong tokens in 10 minutes is
+locked out for 10 minutes (429).
+
+| Method + path | Body | Response |
+|---|---|---|
+| `POST /api/invites` | `{name, email?}` | `{url, expiresAt}` |
+| `GET /api/invites/{token}` | | `{valid, name, email, reset}` (public). `valid:false` with empty fields for any bad token. `email` is the optional hint, `reset` is true for a sign-in reset. |
+| `POST /api/invites/{token}/accept` | `{name, email, password?}` (public) | `{user, passkeys:0, passwordLogin}` + sets the session cookie. 404 for a bad token, 409 when the email is taken (the invitation stays usable). |
+| `POST /api/users/{id}/reset-login` | | `{url, expiresAt}`. Creates a reset invitation for another parent (400 for yourself) and replaces their earlier unused one. |
+
+Rule for accepting without a password: the account is created with password
+sign-in off, so the session that `accept` returns is its only way in. The
+client registers a passkey with it immediately. If that step is abandoned the
+account stays signed in on that device, appears in `GET /api/users` with
+`passkeys:0, passwordLogin:false`, and any other parent can press reset to
+send a new link. The last-passkey and last-parent rules above mean a parent
+can never remove their own way in. Accepting a reset invitation replaces the
+password (or switches it off when none is given), deletes every passkey of that
+parent and signs out all their sessions; `name` and `email` in the body are
+ignored for a reset.
+
+### Audit
+
+`GET /api/audit?limit=` (1 to 200, default 50, newest first) returns
+`[{id, ts, actor, kind, detail, ip, ua, attempts}]`. `ip` and `ua` are the address and
+user agent of the request that caused the entry (`ua` cut to 200 bytes, control
+characters removed; both are empty for entries no request caused). `attempts` is
+how many events the entry stands for, 1 unless noted. Kinds:
+`login` (detail `password` or `passkey`), `login_failed` (detail `password`,
+`passkey` or, for a failed confirmation, `password (confirm)` or `passkey (confirm)`;
+the actor is the email that was tried, whether or not it exists; failures for
+emails that do not exist are folded into one entry per address and ten minutes,
+`attempts` counting them, `actor` naming the first email tried and `ip` holding the
+address, an IPv6 /64 for IPv6),
+`login_alert` (detail the email; repeated failed sign-ins, see below),
+`reauth` (detail `password` or `passkey`; a confirmation, see Step-up),
+`passkey_added` and `passkey_removed` (the label), `password_login` (`on` or
+`off`), `session_revoked` (the device label), `signed_out_everywhere`,
+`invite_created` (invitee name), `invite_used` (`new parent` or `sign-in
+reset`), `login_reset` (the parent whose link was made), `parent_removed` (the
+name). Entries are kept 180 days, at most 100,000 of them (the nightly cleanup
+deletes the oldest beyond that), and never contain tokens, passwords or
+credential data.
+
+### Sign-in protection
+
+Sessions. A sign-in (password, passkey, accepted invitation) always creates a
+new session with a new 256-bit random token and ends the session the browser
+presented, if any. The cookie is `HttpOnly`, `SameSite=Strict` and `Secure`
+whenever the request arrived over https; only a hash of the token is stored. A
+session ends 14 days after it was last used and never later than 30 days after
+it began; the cookie lifetime follows. Changing the password, turning password
+sign-in on and accepting a reset invitation end every session of that parent.
+
+Password failures are counted per address and email together, per email, and
+per address, in memory and in the database (table `login_backoff`, keyed by a
+SHA-256 so no addresses or typed text are stored), so a restart does not reset
+them. A counter is forgotten after 24 hours without a failure.
+
+| Counter | Locks after | Lock steps |
+|---|---|---|
+| address + email | 5 failures | 1, 2, 5, 15 minutes, then 1 hour for every further failure |
+| email, any address | 25 failures | 1, 2, 5, then 15 minutes (ceiling) |
+| address, any email | 30 failures | 1, 2, 5, then 15 minutes (ceiling) |
+
+A locked attempt gets `429` with `Retry-After` and one message whichever
+counter holds it, and is refused before any password is checked, so a lock
+looks the same for emails that exist and emails that do not. A success clears
+the address + email and email counters; a passkey sign-in clears the email one.
+The email-wide lock can only ever last 15 minutes and passkey sign-in ignores
+it, so guessing from elsewhere cannot lock the real parent out for long. All
+password attempts that reach the hash are also counted in 128 pools by address bucket, 60 a minute each (429 when the pool
+of the caller's bucket is spent). A locked attempt is refused before any hashing and is not counted, and a single noisy
+address locks itself (30 failures) long before it can spend a pool, so it cannot stop other people from signing in.
+
+When five or more failures have been counted for an existing account, every
+parent gets a push notification "Repeated failed sign-ins for <email>" and a
+`login_alert` audit entry, at most once per hour per account. Emails that do
+not exist never notify.
+
+### Client address
+
+Throttles and audit entries need the visitor's address. Without `HARBOR_TRUST_PROXY` it is the TCP peer and no header is
+read, so a client cannot choose it. With `HARBOR_TRUST_PROXY=true`, `HARBOR_CLIENT_IP_HEADER` (empty by default; set it
+to `CF-Connecting-IP` behind Cloudflare) names a header that holds the visitor's IP; a value that is not an IP is
+ignored. Without that header the address is the rightmost `X-Forwarded-For` entry that is not a private, loopback or
+link-local address (those are the proxies in front of Harbor), and failing that the TCP peer. Throttle keys use an IPv6
+address as its /64. The sessions list and the audit log keep the exact address; the aggregated failure entries below keep
+the /64.
+
+What an attacker can learn: whether an email has a passkey (the identify
+answer must offer it), within the rate limits above. Whether any other email
+exists is not revealed by identify, login, passkey options or any limit.
+
+## Overview and live stream
+
+`GET /api/overview` ->
+```ts
+{
+  profiles: {
+    profile: Profile;
+    status: "active"|"idle"|"locked"|"offline";   // active = signed in and not idle on some device; idle >= 120s; locked = screen locked; offline = no device online with this child
+    lockReason: ""|"parent"|"schedule"|"limit";
+    usedTodaySec: number;                          // summed over devices
+    limitSec: number | null;                       // today's limit incl. bonus, null if none
+    secondsLeft: number | null;                    // min(limit left, window left)
+    deviceId: string | null;                       // device the child is on right now
+    deviceName: string | null;
+    foreground?: { app: string; title: string };
+    site?: { host: string; url: string; title: string; ts: number };
+    lastActiveTs: number;
+  }[];
+  devices: DeviceLive[];
+  pending: RequestRow[];                           // status == pending, newest first
+  unassigned: { deviceId: string; deviceName: string; user: string }[]; // accounts with no child and not marked as parent: standard accounts the rule could not map (several children and no default), or whose child was removed
+}
+```
+`GET /api/stream` is Server-Sent Events (`text/event-stream`, keep-alive comment every 20s, `retry: 3000`). Event names and payloads:
+
+| event | data |
+|---|---|
+| `hello` | `{ts}` sent on connect; client should refetch overview |
+| `device` | `DeviceLive` (state changed / went online / offline) |
+| `request` | `RequestRow` (new or updated) |
+| `activity` | `StoredEvent` (every stored event except `usage`) |
+| `profile` | `{id}` (profile edited, locked, granted: refetch it) |
+
+## Profiles (children)
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/profiles` | | `Profile[]` |
+| `POST /api/profiles` | `{name,color?}`; server fills sensible defaults (mode "open", categories `["adult","gambling","drugs","malware","proxy-vpn"]`, safeSearch true, empty schedule, every word pack at its default mode) | `Profile` |
+| `GET /api/profiles/{id}` | | `Profile` |
+| `PUT /api/profiles/{id}` | full `Profile` (server ignores `locked`, `bonus*`, `grants`). `keywordPacks` may be left out or name only some packs: the others keep their mode. 400 for an unknown pack id or a mode other than off, alert, block. | `Profile` |
+| `DELETE /api/profiles/{id}` | | `{ok:true}` (accounts become unassigned) |
+| `POST /api/profiles/{id}/lock` | `{locked: boolean}` | `Profile` |
+| `POST /api/profiles/{id}/bonus` | `{minutes: number}` (adds to today's bonus; negative allowed, floor 0) | `Profile` |
+| `POST /api/profiles/{id}/message` | `{text}` (max 280) | `{delivered: number}` (devices reached) |
+| `POST /api/profiles/{id}/grants` | `{host, duration: "15m"\|"1h"\|"today"\|"always"}` | `Profile` |
+| `DELETE /api/profiles/{id}/grants/{host}` | | `Profile` |
+
+Every change bumps the policy revision and pushes `policy` to connected agents.
+
+## Devices
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/devices` | | `DeviceLive[]` |
+| `PATCH /api/devices/{id}` | `{name}` | `DeviceLive` |
+| `DELETE /api/devices/{id}` | | `{ok:true}` (token revoked; agent is told to stop and unpair) |
+| `PUT /api/devices/{id}/accounts/{user}` | `{profileId: string\|null, parent?: boolean}`; `profileId` null + `parent:true` marks a parent account (never monitored, never prompts as unassigned). Any call is a parent's decision: the account becomes `auto:false` and the account rule never changes it again. | `DeviceLive` |
+| `POST /api/pairing` | | `{code: "K7QX-29MD", expiresAt, serverUrl, downloads: {windows?: string, windowsArm64?: string, darwinArm64?: string, darwinAmd64?: string}, install: {windows: string, mac: string}}` (downloads = URLs under `/downloads/` that exist on disk; install = relative URLs of the one-click install scripts for this code, see `GET /api/install/{os}`) |
+| `POST /api/devices/{id}/screen` | `{on: boolean}`; while the phone shows live view it re-posts `{on:true}` every 20s | `{ok:true, online:boolean}` |
+| `GET /api/devices/{id}/screen.jpg` | | latest frame (`image/jpeg`, `Cache-Control: no-store`, header `X-Frame-Ts`); 404 when none yet |
+
+### Account rule
+
+The agent reports every account on the computer in `state.sessions` with `admin` (Windows: the session token's Administrators group, counting the limited half of a UAC split token; macOS: members of the `admin` group). Accounts that can sign in but have not yet are listed as `disconnected` with `since: 0`. When the administrator status cannot be read the agent reports `admin:false` (the account stays monitored) and adds one health issue.
+
+The server maps accounts without asking a parent, unless a parent already decided (`auto:false`):
+
+- administrator: parent, never monitored;
+- standard: monitored as the default child (`defaultProfileId` in settings; when unset, the only child if exactly one exists). With several children and no default the account stays unassigned and appears in `overview.unassigned`.
+
+The rule runs when an account is first seen, when its `admin` flag changes, when a child is created and when the default changes (it then maps only accounts that have no child yet). Every change that maps an account bumps the policy revision and pushes `policy` to that device, so monitoring starts at once. An account created from an event (no session report yet) stays unassigned until a state arrives that says whether it is an administrator.
+
+## Permission requests
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/requests?status=pending\|all&limit=50` | | `RequestRow[]` |
+| `POST /api/requests/{id}/decide` | site request: `{decision: "allow"\|"deny", duration?: "15m"\|"1h"\|"today"\|"always"}` (duration required for allow). Time request: `{decision: "allow", minutes: number}` (5..240, required for allow) or `{decision: "deny"}` | `RequestRow` |
+
+Deciding a site request creates/removes a grant. Allowing a time request adds `minutes` to the profile's bonus for
+today (same effect as `POST /api/profiles/{id}/bonus`) and sets the row's `minutes` to the amount granted. Either way the
+policy revision is bumped on allow, `decision` (with `kind` and, for time, `minutes`) is pushed to the agent, a `request`
+event is written, and `request` is sent over SSE. Invalid `minutes` returns 400. A second decide on an already decided
+request returns 409. Pending requests expire after 30 minutes.
+
+## Activity
+
+`GET /api/events?profile=&device=&kinds=web,search,block&q=text&from=ms&to=ms&limit=60&before=seq` ->
+`{events: StoredEvent[], next: number|null}` newest first; pass `next` as `before` for the next page.
+`q` is a case-insensitive substring match over the JSON `data`. `kinds` is comma separated; the
+default excludes `usage`.
+
+`GET /api/stats?profile=&days=7` -> the numbers behind the Home charts. Parents only (any signed-in user). `profile`
+empty = all children (events of unmonitored accounts are left out); unknown profile is 404. `days` is 1..31 (default 7).
+Days and "today" are cut at midnight in the settings time zone.
+
+```ts
+interface Stats {
+  tz: string;            // settings time zone, e.g. "Europe/London"
+  generated: number;     // unix ms
+  perMinute: { t: number; count: number }[];  // exactly 60 points, oldest first, last = the current minute; t = start of the minute (unix ms)
+  days: { date: string; profiles: { profileId: string; activeSec: number }[] }[]; // `days` entries, oldest first, today last; every child on every day
+  today: { topSites: { host: string; visits: number }[]; topApps: { app: string; seconds: number }[]; blocks: number; searches: number; alerts: number; requests: number };
+  yesterday: { blocks: number; searches: number; alerts: number; requests: number };
+}
+```
+
+`perMinute` counts the events the feed shows by default (no `usage` ticks). `activeSec` is the sum of `usage` events.
+`topSites` (max 5) counts `web` events per normalised host since midnight; each `block` of the same host cancels one
+visit so a site that was only ever blocked does not rank. `topApps` (max 5) sums `app` seconds. `blocks`, `searches` and
+`alerts` count events of that kind (`tamper` is not an alert); `requests` counts permission requests created.
+`yesterday` covers yesterday from midnight up to the same time of day as now, so early in the day the comparison is fair.
+
+`GET /api/report?profile=&from=ms&to=ms` -> `Report` (see docs/api-reference.txt). `profile` empty = all children.
+`GET /api/report.html?profile=&from=&to=` -> the same report as the email HTML (`text/html`).
+`POST /api/report/send` `{from,to,profile?}` -> `{sent: number}` emails the report to the configured recipients now.
+
+## Categories (block lists)
+
+`GET /api/categories` -> `{name,label,description,count,source:"builtin"|"imported",updatedAt,importing,lastError}[]`
+`importing` is true while the server downloads the public lists for that category (see below), `lastError`
+is a readable reason when the last automatic download failed and is empty otherwise.
+`GET /api/categories/presets` -> `{category,label,description,url}[]` one-tap imports (e.g. the full adult list)
+`POST /api/categories/{name}/import` `{url}` -> category row. Downloads, parses, and replaces the
+imported part of that category. 400 with a readable message if the URL is unreachable / not a domain list.
+`POST /api/categories/{name}/reset` -> category row (drops imported entries). It also turns the automatic
+download off for that category.
+
+Automatic import: on startup and then every 7 days a background job downloads every list in
+`GET /api/categories/presets` over the SSRF-safe fetcher, one list at a time, and stores the union per category
+as its imported part. It never blocks startup, retries failed passes with a wait that doubles from 1 minute to
+1 hour, and does not move the policy revision when the downloaded content is unchanged. It leaves a category
+alone when the parent imported a list of their own or reset it on purpose.
+
+## Word packs
+
+Word packs are curated lists of search words (built into the server, one list per subject). Each child has a mode
+per pack in `Profile.keywordPacks`: `off`, `alert` (a search containing a word raises an `alert` event and a push) or
+`block` (the search is blocked with reason `keyword`, and the parent is alerted too). The parent's own
+`blockKeywords` and `alertKeywords` stay and are merged with the packs. Defaults for a new child: `sexual`, `bypass`
+and `gambling` block; `violence`, `self-harm`, `drugs`, `weapons`, `hate`, `bullying` and `strangers` alert.
+`self-harm` is alert only (`alertOnly: true`): it can be off or alert but never block, so a child can still look for
+help, and a PUT that sets it to `block` is a 400. A pack that a child has no stored choice for yet (a pack added by a
+newer server) reads as its default.
+
+```ts
+interface KeywordPack {
+  id: string; label: string; description: string;
+  defaultMode: "off"|"alert"|"block";
+  alertOnly: boolean;               // never blocks: only off or alert can be chosen (self-harm)
+  count: number;                    // words in effect: built-in ones without the removed, plus the added
+  added: string[];                  // words the parent added to this pack, for the whole household
+  removed: string[];                // built-in words the parent removed
+  words?: string[];                 // effective words, sorted; only with ?words=1 and on PUT and reset
+}
+```
+
+| Method + path | Body | Response |
+|---|---|---|
+| `GET /api/keyword-packs[?words=1]` | | `KeywordPack[]` in catalog order |
+| `PUT /api/keyword-packs/{id}` | `{added: string[], removed: string[]}` replaces the whole edit of that pack. Words are lowercased and trimmed; at least 2 characters, at most 80, at most 500 added. `removed` must be built-in words of the pack. A word cannot be in both lists. Added words the pack already has are dropped. 404 for an unknown pack, 400 for the rest. | `KeywordPack` with `words` |
+| `POST /api/keyword-packs/{id}/reset` | | `KeywordPack` with `words` (edits dropped) |
+
+What the agents enforce: the policy has no `keywordPacks`. For each child `blockKeywords` is the own block words plus the
+words of packs set to `block`, and `alertKeywords` is the own alert words plus the words of packs set to `alert` or
+`block`. Both are de-duplicated and sorted. The policy revision is bumped when a child's modes change, when a pack is
+edited or reset (only if the effective words changed), and when the server starts with different built-in lists.
+
+Built-in lists ship with the server. A new server version brings new words by itself; words the parent removed stay
+removed, and an own word that the pack now ships stops counting as an addition. `GET /api/settings` has
+`keywordPacks: {version, updatedAt}`: the version of the built-in lists and when they last changed (unix ms), so the app
+can say "Word lists updated". No push is sent for that.
+
+Events. Agents report the matched word only. The server adds the pack when it stores the event: an `alert` event gets
+`pack` (the pack label, for example `"Self-harm"`; empty for the parent's own words and for packs that are off for that
+child), and a `block` event with reason `keyword` gets the pack label as `detail` instead of the word. The block page
+on the computer never shows the searched words. The alert push body starts with the pack label. Reports show the pack
+next to the alert and flag searches that match any alert word, packs included.
+
+## Settings and notifications
+
+```ts
+interface Settings {
+  timezone: string;                                         // IANA
+  inspectAllHttps: boolean;
+  retention: { eventsDays: number };                         // default 90
+  report: { enabled: boolean; dayOfWeek: number; hour: number; recipients: string[] }; // default Sunday 18:00
+  email: { configured: boolean; from: string };             // SES ready?
+  push: { configured: boolean; subscriptions: number };
+  publicUrl: string;
+  defaultProfileId: string | null;                           // default null = automatic
+  keywordPacks: { version: number; updatedAt: number };      // built-in word lists; read-only
+}
+```
+`GET /api/settings`, `PUT /api/settings` (same shape; `email`, `push`, `publicUrl` are read-only).
+`defaultProfileId` is the child new standard accounts are monitored as; `null` (or `""` on PUT) is automatic: the only child when exactly one exists, otherwise standard accounts stay unassigned until a parent picks. PUT answers 400 for a child that does not exist; deleting the child clears it.
+`GET /api/push/key` -> `{publicKey}`; `POST /api/push/subscribe` `{subscription: PushSubscriptionJSON, label?}` -> `{ok}`;
+`DELETE /api/push/subscribe` `{endpoint}`; `POST /api/push/test` -> `{sent:number}`.
+A subscription endpoint must be an `https` address on the default port, without credentials, whose host is a push service:
+`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and anything under `push.apple.com`,
+anything under `notify.windows.com`, or a host (and its subdomains) listed in `HARBOR_PUSH_HOSTS` (comma separated).
+Anything else is a 400. Subscribing is a 409 once a parent holds 10 subscriptions (renewing one they hold is fine). When
+Harbor sends a push it refuses, at connection time, any address that is loopback, private, link-local or otherwise
+internal, whatever the name resolves to, and it never follows a redirect. A broadcast sends at most 8 pushes at a time.
+
+Push payload (JSON, shown by the service worker):
+`{kind:"request"|"alert"|"tamper"|"limit"|"test", id?: string, req?: "site"|"time", minutes?: number, title: string, body: string, url: string, tag: string}`.
+For `kind:"request"`, `req` says what was asked. A site request has actions `allow` (Allow 1 hour) and `deny`, answered by
+calling `POST /api/requests/{id}/decide` with `credentials:"include"` (`{decision:"allow", duration:"1h"}` or
+`{decision:"deny"}`). A time request (`req:"time"`, `minutes` = minutes asked) has actions to approve 15, 30 or 60 minutes
+(`{decision:"allow", minutes}`) and `deny`; its title is `<Child> asks for <N> more minutes` and its body has the child's
+note (if any) and the time left today. A plain tap opens `/requests/{id}`.
+The notification actions run with the session cookie and the browser cannot ask for an unlock first: anyone who can
+see the notification can press them, even from a locked screen on a platform that shows actions there. The service
+worker therefore checks that the request is still pending before it answers and always shows a
+confirmation notification ("Allowed example.com for 1 hour", "Denied") that stays until it is dismissed. Web Push
+notifications on iPhone have no actions, so this only concerns Android and desktop browsers.
+`kind:"limit"` is sent when a child's computer was locked because the daily limit or the schedule end was reached
+(title `<Child> reached the daily limit` or `<Child> reached the schedule end`, url `/`), at most once per child and
+reason per day. It has no `id` and no actions.
+
+## Static
+
+`/` serves the single page app with SPA fallback for non-API, non-file paths. Also `/sw.js` (service worker, no-cache),
+`/manifest.webmanifest`, `/icons/*`. `/downloads/*` serves files from `HARBOR_DOWNLOADS`.
+
+`/add?code=XXXX-XXXX` is a public page of the app (no sign-in). It detects the operating system of the browser and offers
+the matching `GET /api/install/{os}` download. A parent sends this link from the phone to the child's computer.
+
+## One-click install scripts
+
+`GET /api/install/{os}?code=XXXX-XXXX` with `os` = `windows` or `mac`. No session cookie; the pairing code is the
+credential. The code must match `^[A-Z0-9]{4}-[A-Z0-9]{4}$` and be a pairing code that exists, is unused and has not
+expired. The code is only checked here, never used up: the script's installer uses it later through
+`POST /api/agent/pair`. Anything else is a plain-text 404 that echoes nothing. Wrong but well-formed codes count against
+the same per-address limit as `POST /api/agent/pair` (429 with `Retry-After` when spent).
+
+The response is a generated script with the server address (`HARBOR_PUBLIC_URL`; without it the request host, honouring
+`X-Forwarded-Host` only under `HARBOR_TRUST_PROXY`) and the code baked in, `Content-Type: application/octet-stream`,
+`Content-Disposition: attachment`, `Cache-Control: no-store`. The server address must be a bare `http(s)://host[:port]`;
+anything else is a 500 that asks for `HARBOR_PUBLIC_URL`. 503 when the downloads directory holds no installer for that
+operating system.
+
+| `os` | File | What it does |
+|---|---|---|
+| `windows` | `harbor-install.cmd`, CRLF | One batch line starts PowerShell, which reads the file once. Without administrator rights it hands those bytes to an elevated PowerShell through a temporary file and the SHA-256 of its bytes on the command line (UAC prompt), so the elevated stage never opens the downloaded file. It then makes a folder under ProgramData that only SYSTEM and Administrators can use, downloads `harbor-windows-amd64.zip` or `harbor-windows-arm64.zip` there over TLS 1.2+, checks the SHA-256 and the Ed25519 signature, unpacks, runs `harbor-setup.exe install --server <url> --code <code>`, deletes the folder and waits for a key press. Started directly as administrator from a folder ordinary users can write to, it refuses. |
+| `mac` | `harbor-install.command`, LF | Gets the administrator password first, then does everything as root inside a `mktemp -d` folder under `/private/tmp` (mode 700): downloads `harbor-darwin-arm64.tar.gz` or `harbor-darwin-amd64.tar.gz` with `curl --fail`, checks the SHA-256 and the signature, unpacks, runs `sudo <folder>/files/harbor-setup install --server <url> --code <code>`, removes the folder. |
+
+The SHA-256 of each archive is computed by the server from the file in `HARBOR_DOWNLOADS` and written into the script.
+With `HARBOR_SIGNING_PUBKEY` (or `HARBOR_SIGNING_PUBKEY_FILE`) set, the server also expects `<archive>.sig` beside each
+archive, serves it under `/downloads/`, checks it itself before it hands out a script (503 when an archive is unsigned
+or the signature does not verify) and embeds the public key and the signature link in the script, which refuses an
+archive whose signature does not verify. Without a key, scripts check only the hash and say so. See `docs/signing.txt`.
+A browser download cannot be marked executable, so on a Mac the script may need `bash ~/Downloads/harbor-install.command`.
+
+---
+
+# Agent endpoints (agent <-> server)
+
+| Method + path | Auth | |
+|---|---|---|
+| `POST /api/agent/pair` | none, rate limited | `PairRequest` -> `PairResponse`. Code is single use, 15 min TTL. |
+| `GET /api/agent/ws` | `Authorization: Bearer <token>` | WebSocket, `proto.Envelope` frames. See proto. |
+| `GET /api/agent/policy` | Bearer | `proto.Policy` for this device. `ETag: "<rev>"`, honours `If-None-Match`. |
+| `GET /api/agent/lists/{category}` | Bearer | `application/octet-stream`, gzip `Content-Encoding`, body = `HashSet.Bytes()` (sorted little-endian uint64 FNV-1a hashes). `ETag` = list hash. |
+
+Server rules for the WebSocket: on connect send `welcome`; if `hello.policyRev` differs send `policy`;
+replace any previous socket of the same device; ping every 25s, drop after 60s silence; acks events only after commit.
+When a profile's lock/grant/limit changes, bump rev and send `policy` to every device that has an account mapped to it.
+`ask` creates a `RequestRow` (dedupe: same profile+host already pending within 10 minutes returns the existing one),
+pushes a Web Push notification, and emails if no push subscription exists. With `kind:"time"` (`minutes` 5..180, no
+host; anything else is ignored) the row has `kind:"time"`; dedupe is per profile within 10 minutes and a larger `minutes`
+raises the pending request. The `decision` reply carries `kind` and, for an allowed time request, the granted `minutes`.

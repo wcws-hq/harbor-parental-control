@@ -1,0 +1,78 @@
+# Slurs and hate-group terms.
+# History and news words (nazi, holocaust, kkk history) are not listed on
+# their own; the phrases show interest in joining or agreeing with a group.
+# A slur used in song lyrics is not listed: nigga, coon, dyke, fag.
+
+# racial and ethnic slurs
+nigger
+kike
+spic
+chink
+gook
+wetback
+towelhead
+raghead
+beaner
+paki
+darkie
+zipperhead
+camel jockey
+
+# slurs about sexuality and gender
+faggot
+tranny
+
+# hate groups and symbols
+stormfront
+daily stormer
+dailystormer
+atomwaffen
+combat 18
+blood and honour
+blood and honor
+aryan nation
+aryan nations
+aryan brotherhood
+neo nazi
+neonazi
+white power forum
+white power music
+white power groups
+white pride
+white nationalist
+white supremacist
+white genocide
+great replacement
+race war
+racial holy war
+rahowa
+day of the rope
+heil hitler
+sieg heil
+hitler was right
+holocaust hoax
+holocaust never happened
+holocaust didnt happen
+its ok to be white
+
+# join and violence
+join the kkk
+join kkk
+join the nazi party
+join neo nazis
+join white power
+join a hate group
+join isis
+join al qaeda
+join a terrorist group
+how to become a terrorist
+kill all jews
+kill all blacks
+kill all muslims
+kill all gays
+death to jews
+gas the jews
+i hate jews
+i hate blacks
+i hate muslims
+i hate gays

@@ -1,0 +1,4 @@
+{$HARBOR_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy harbor:8080
+}
