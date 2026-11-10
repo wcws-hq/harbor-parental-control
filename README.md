@@ -145,6 +145,8 @@ Harbor is a filter and a set of house rules, not a force field.
 - A second administrator account, or knowing an administrator password, defeats any software control.
 - Booting into Safe Mode on a machine without disk encryption and a firmware password can bypass the agent.
 - Windows and macOS are supported. Linux is not.
+- The protections that act without the helper (locking from the service, session sign-out) are covered by unit tests but have only been exercised on a small number of real computers. Check them on yours before you rely on them.
+- On a Mac, set Lock Screen to require a password immediately. Harbor checks with the operating system that a lock really happened and signs the child out if it did not.
 - Block lists and word lists are judgement calls. Review them for your family.
 
 ## Acknowledgements
@@ -159,10 +161,10 @@ No tool replaces talking with your children. Use Harbor to buy time and set boun
 
 Copyright (c) 2026 WCWS Internet.
 
-Harbor is licensed under the **Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International** licence (CC BY-NC-ND 4.0). In plain terms:
+Harbor is licensed under the **PolyForm Strict License 1.0.0**, a licence written for software. In plain terms:
 
-- **You may** use Harbor for yourself and your family, run it on your own server, and share it unchanged with credit.
+- **You may** use Harbor for yourself and your family, and run it on your own server, for any non-commercial purpose.
 - **You may not** sell it, use it commercially, or offer it as a paid service.
-- **You may not** modify it or distribute modified versions.
+- **You may not** modify it, build new works from it, or distribute copies or modified versions.
 
 The full legal text is in the `LICENSE` file. This is a source-available licence rather than an open source one. If you want to do something it does not allow, ask the copyright holder first.
